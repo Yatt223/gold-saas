@@ -1,0 +1,5 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/${POSTGRES_DB:goldsaas}
+    username: ${POSTGRES_USER:gold}
+    password: ${POSTGRES_PASSWORD}
