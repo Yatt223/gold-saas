@@ -3,11 +3,11 @@ services:
     image: postgres:16
     container_name: gold-postgres
     environment:
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: goldsaas
+      POSTGRES_USER: gold
+      POSTGRES_PASSWORD: gold_dev_password
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 

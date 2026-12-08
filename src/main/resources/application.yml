@@ -1,5 +1,18 @@
 spring:
+  application:
+    name: gold-saas
   datasource:
-    url: jdbc:postgresql://localhost:5432/${POSTGRES_DB:goldsaas}
-    username: ${POSTGRES_USER:gold}
-    password: ${POSTGRES_PASSWORD}
+    url: jdbc:postgresql://localhost:5433/goldsaas
+    username: gold
+    password: gold_dev_password
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+app:
+  jwt:
+    secret: dev-only-secret-change-me-minimum-32-bytes-long
+    expiration-minutes: 60
