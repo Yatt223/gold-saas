@@ -11,8 +11,14 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
 
 app:
   jwt:
     secret: dev-only-secret-change-me-minimum-32-bytes-long
     expiration-minutes: 60
+  storage:
+    root: ./storage

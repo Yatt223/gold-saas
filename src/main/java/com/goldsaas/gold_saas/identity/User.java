@@ -40,4 +40,9 @@ public class User {
             joinColumns = @JoinColumn(name = "user_id"),
             inverseJoinColumns = @JoinColumn(name = "role_id"))
     private Set<Role> roles = new HashSet<>();
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "user_branch_access", joinColumns = @JoinColumn(name = "user_id"))
+    @Column(name = "branch_id")
+    private Set<UUID> branchIds = new HashSet<>();
 }

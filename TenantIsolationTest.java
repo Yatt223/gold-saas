@@ -30,6 +30,7 @@ class TenantIsolationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].name").value("Bamako"));
+                .andExpect(jsonPath("$.length()").value(2));
     }
 
     @Test
