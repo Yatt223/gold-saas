@@ -28,10 +28,13 @@ public class JwtService {
 
     public String generate(User user) {
         List<String> authorities = new ArrayList<>();
-        user.getRoles().forEach(r -> {
-            authorities.add("ROLE_" + r.getCode());
-            r.getPermissions().forEach(p -> authorities.add(p.getCode()));
-        });
+        if (user.isMustChangePassword()) {
+            // aucun autre droit tant que le mot de passe n'est pas changé
+            authorities.add("PASSWORD_CHANGE_REQUIRED");
+        } else {
+            user.getRoles().forEach(r -> authorities.add("ROLE_" + r.getCode()));
+            authorities.addAll(user.effectivePermissionCodes());
+        }
         Instant now = Instant.now();
         return Jwts.builder()
                 .subject(user.getId().toString())

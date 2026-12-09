@@ -17,20 +17,31 @@ import java.util.stream.Collectors;
 public class AccessService {
     private final UserRepository users;
     private final BranchRepository branches;
+    private final CompanyRepository companies;
 
     public UUID requireCompany(AuthUser me) {
         if (me.companyId() == null) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         return me.companyId();
     }
 
-    /** Agences dans lesquelles l'utilisateur a le droit de travailler (relu en base à chaque appel). */
+    /** Utilisateur relu en base : actif, dans une entreprise active. */
+    public User loadActiveUser(AuthUser me, UUID companyId) {
+        companies.findById(companyId)
+                .filter(c -> "ACTIVE".equals(c.getStatus()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+        return users.findById(me.userId())
+                .filter(u -> "ACTIVE".equals(u.getStatus()) && companyId.equals(u.getCompanyId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+    }
+
+    public boolean isCompanyWide(User u) {
+        return u.getRoles().stream().anyMatch(r -> "OWNER".equals(r.getCode()));
+    }
+
     public Set<UUID> accessibleBranchIds(AuthUser me) {
         UUID companyId = requireCompany(me);
-        User u = users.findById(me.userId())
-                .filter(x -> "ACTIVE".equals(x.getStatus()) && companyId.equals(x.getCompanyId()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
-        boolean companyWide = u.getRoles().stream().anyMatch(r -> "OWNER".equals(r.getCode()));
-        if (companyWide) {
+        User u = loadActiveUser(me, companyId);
+        if (isCompanyWide(u)) {
             return branches.findByCompanyId(companyId).stream().map(Branch::getId).collect(Collectors.toSet());
         }
         return u.getBranchIds();

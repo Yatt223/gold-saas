@@ -5,6 +5,7 @@ import com.goldsaas.gold_saas.tenant.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
 
 @Component
+@Profile("dev")
 @RequiredArgsConstructor
 public class DevDataSeeder implements ApplicationRunner {
     private final PermissionRepository permissions;
@@ -21,11 +23,14 @@ public class DevDataSeeder implements ApplicationRunner {
     private final UserRepository users;
     private final PasswordEncoder encoder;
 
-    private static final List<String> ALL = List.of(
+    private static final List<String> PLATFORM = List.of(
+            "PLATFORM_COMPANY_MANAGE", "PLATFORM_BRANCH_MANAGE", "PLATFORM_OWNER_CREATE");
+    private static final List<String> BUSINESS = List.of(
             "BRANCH_VIEW", "CUSTOMER_VIEW", "CUSTOMER_CREATE", "CUSTOMER_UPDATE", "CUSTOMER_KYC_REVIEW",
             "BENEFICIARY_VIEW", "BENEFICIARY_CREATE", "DOCUMENT_VIEW", "DOCUMENT_UPLOAD",
-            "TRANSFER_CREATE", "TRANSFER_APPROVE");
-    private static final List<String> AGENT = ALL.stream()
+            "TRANSFER_CREATE", "TRANSFER_APPROVE", "USER_MANAGE");
+    private static final List<String> MANAGER = BUSINESS.stream().filter(p -> !p.equals("USER_MANAGE")).toList();
+    private static final List<String> AGENT = MANAGER.stream()
             .filter(p -> !p.equals("CUSTOMER_KYC_REVIEW") && !p.equals("TRANSFER_APPROVE")).toList();
 
     @Override
@@ -34,15 +39,19 @@ public class DevDataSeeder implements ApplicationRunner {
         if (companies.count() > 0) return;
 
         Map<String, Permission> perms = new HashMap<>();
-        for (String code : ALL) perms.put(code, permissions.save(new Permission(code)));
-        Role owner = role("OWNER", ALL, perms);
-        Role manager = role("MANAGER", ALL, perms);
-        Role agent = role("AGENT", AGENT, perms);
+        for (String code : concat(PLATFORM, BUSINESS)) perms.put(code, permissions.save(new Permission(code)));
+
+        Role developer = role("DEVELOPER", 0, PLATFORM, perms);
+        Role owner = role("OWNER", 10, BUSINESS, perms);
+        Role manager = role("MANAGER", 20, MANAGER, perms);
+        Role agent = role("AGENT", 30, AGENT, perms);
+
+        user(null, "developer@test.com", "Développeur", developer);   // sans entreprise
 
         Company alpha = company("Alpha Gold SARL");
         Branch bamako = branch(alpha, "BKO", "Bamako", "ML", "XOF");
         Branch dakar = branch(alpha, "DKR", "Dakar", "SN", "XOF");
-        user(alpha, "alpha-owner@test.com", "Owner Alpha", owner);                    // tout le tenant
+        user(alpha, "alpha-owner@test.com", "Owner Alpha", owner);
         user(alpha, "alpha-manager@test.com", "Manager Bamako", manager, bamako);
         user(alpha, "alpha-agent-bamako@test.com", "Agent Bamako", agent, bamako);
         user(alpha, "alpha-agent-dakar@test.com", "Agent Dakar", agent, dakar);
@@ -52,8 +61,14 @@ public class DevDataSeeder implements ApplicationRunner {
         user(beta, "beta-owner@test.com", "Owner Beta", owner);
     }
 
-    private Role role(String code, Collection<String> codes, Map<String, Permission> byCode) {
-        Role r = new Role(code);
+    private static List<String> concat(List<String> a, List<String> b) {
+        List<String> l = new ArrayList<>(a);
+        l.addAll(b);
+        return l;
+    }
+
+    private Role role(String code, int level, Collection<String> codes, Map<String, Permission> byCode) {
+        Role r = new Role(code, level);
         codes.forEach(c -> r.getPermissions().add(byCode.get(c)));
         return roles.save(r);
     }
@@ -77,7 +92,7 @@ public class DevDataSeeder implements ApplicationRunner {
 
     private void user(Company c, String email, String name, Role role, Branch... accessible) {
         User u = new User();
-        u.setCompanyId(c.getId());
+        u.setCompanyId(c == null ? null : c.getId());
         u.setEmail(email);
         u.setFullName(name);
         u.setPasswordHash(encoder.encode("Password123!"));
