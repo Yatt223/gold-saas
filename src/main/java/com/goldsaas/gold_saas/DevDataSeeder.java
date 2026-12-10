@@ -31,7 +31,8 @@ public class DevDataSeeder implements ApplicationRunner {
             "BENEFICIARY_VIEW", "BENEFICIARY_CREATE", "DOCUMENT_VIEW", "DOCUMENT_UPLOAD",
             "TRANSFER_CREATE", "TRANSFER_APPROVE", "USER_MANAGE",
             "MARKET_RATE_VIEW", "MARKET_RATE_CREATE", "MARKET_RATE_APPROVE",
-            "COMMISSION_VIEW", "COMMISSION_MANAGE", "PRICING_SIMULATE");
+            "COMMISSION_VIEW", "COMMISSION_MANAGE", "PRICING_SIMULATE",
+            "GOLD_PURCHASE_VIEW", "GOLD_PURCHASE_CREATE", "GOLD_PURCHASE_ACCEPT");
 
     // le responsable saisit les cours, mais seul le propriétaire les approuve et fixe les commissions
     private static final List<String> MANAGER = BUSINESS.stream()
