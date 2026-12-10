@@ -25,13 +25,22 @@ public class DevDataSeeder implements ApplicationRunner {
 
     private static final List<String> PLATFORM = List.of(
             "PLATFORM_COMPANY_MANAGE", "PLATFORM_BRANCH_MANAGE", "PLATFORM_OWNER_CREATE");
+
     private static final List<String> BUSINESS = List.of(
             "BRANCH_VIEW", "CUSTOMER_VIEW", "CUSTOMER_CREATE", "CUSTOMER_UPDATE", "CUSTOMER_KYC_REVIEW",
             "BENEFICIARY_VIEW", "BENEFICIARY_CREATE", "DOCUMENT_VIEW", "DOCUMENT_UPLOAD",
-            "TRANSFER_CREATE", "TRANSFER_APPROVE", "USER_MANAGE");
-    private static final List<String> MANAGER = BUSINESS.stream().filter(p -> !p.equals("USER_MANAGE")).toList();
+            "TRANSFER_CREATE", "TRANSFER_APPROVE", "USER_MANAGE",
+            "MARKET_RATE_VIEW", "MARKET_RATE_CREATE", "MARKET_RATE_APPROVE",
+            "COMMISSION_VIEW", "COMMISSION_MANAGE", "PRICING_SIMULATE");
+
+    // le responsable saisit les cours, mais seul le propriétaire les approuve et fixe les commissions
+    private static final List<String> MANAGER = BUSINESS.stream()
+            .filter(p -> !p.equals("USER_MANAGE") && !p.equals("COMMISSION_MANAGE")
+                    && !p.equals("MARKET_RATE_APPROVE")).toList();
+
     private static final List<String> AGENT = MANAGER.stream()
-            .filter(p -> !p.equals("CUSTOMER_KYC_REVIEW") && !p.equals("TRANSFER_APPROVE")).toList();
+            .filter(p -> !p.equals("CUSTOMER_KYC_REVIEW") && !p.equals("TRANSFER_APPROVE")
+                    && !p.equals("MARKET_RATE_CREATE")).toList();
 
     @Override
     @Transactional
