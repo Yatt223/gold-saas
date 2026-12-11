@@ -18,6 +18,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class GoldPurchaseController {
     private final GoldPurchaseService service;
+    private final SettlementService settlement;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -57,5 +58,25 @@ public class GoldPurchaseController {
                                          @RequestParam(defaultValue = "0") int page,
                                          @RequestParam(defaultValue = "20") int size) {
         return service.list(me, page, size);
+    }
+
+    @PutMapping("/{id}/settlement")
+    @PreAuthorize("hasAuthority('GOLD_PURCHASE_SETTLE')")
+    public PurchaseDto plan(@AuthenticationPrincipal AuthUser me, @PathVariable UUID id,
+                            @Valid @RequestBody SettlementRequest r) {
+        return settlement.plan(me, id, r);
+    }
+
+    @PostMapping("/{id}/settlement/lines/{lineId}/pay")
+    @PreAuthorize("hasAuthority('GOLD_PURCHASE_PAYOUT')")
+    public PurchaseDto pay(@AuthenticationPrincipal AuthUser me, @PathVariable UUID id, @PathVariable UUID lineId) {
+        return settlement.payCash(me, id, lineId);
+    }
+
+    @PostMapping("/{id}/cancel")
+    @PreAuthorize("hasAuthority('GOLD_PURCHASE_CANCEL')")
+    public PurchaseDto cancel(@AuthenticationPrincipal AuthUser me, @PathVariable UUID id,
+                              @Valid @RequestBody CancelRequest r) {
+        return settlement.cancel(me, id, r.reason());
     }
 }

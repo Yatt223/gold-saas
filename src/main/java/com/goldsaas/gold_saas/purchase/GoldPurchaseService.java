@@ -39,6 +39,7 @@ public class GoldPurchaseService {
 
     private final GoldPurchaseRepository purchases;
     private final GoldQuoteRepository quotes;
+    private final SettlementLineRepository lines;
     private final CustomerService customerService;
     private final PricingService pricing;
     private final AccessService access;
@@ -146,7 +147,7 @@ public class GoldPurchaseService {
     // ---------- interne ----------
 
     /** Charge un dossier du tenant et d'un bureau accessible (404 sinon). */
-    private GoldPurchase load(AuthUser me, UUID id, boolean forUpdate) {
+    GoldPurchase load(AuthUser me, UUID id, boolean forUpdate) {
         UUID companyId = access.requireCompany(me);
         Set<UUID> allowed = access.accessibleBranchIds(me);
         Optional<GoldPurchase> found = forUpdate
@@ -212,11 +213,13 @@ public class GoldPurchaseService {
         }
     }
 
-    private PurchaseDto toDto(GoldPurchase p) {
-        var list = quotes.findByPurchaseIdAndCompanyIdOrderByQuoteNoAsc(p.getId(), p.getCompanyId())
+    PurchaseDto toDto(GoldPurchase p) {
+        var quoteList = quotes.findByPurchaseIdAndCompanyIdOrderByQuoteNoAsc(p.getId(), p.getCompanyId())
                 .stream().map(QuoteDto::from).toList();
+        var lineList = lines.findByPurchaseIdAndCompanyIdOrderByCreatedAtAsc(p.getId(), p.getCompanyId())
+                .stream().map(LineDto::from).toList();
         return new PurchaseDto(p.getId(), p.getReference(), p.getBranchId(), p.getCustomerId(),
-                p.getStatus(), p.getCreatedAt(), p.getCurrentQuoteNo(), list);
+                p.getStatus(), p.getCreatedAt(), p.getCurrentQuoteNo(), quoteList, lineList);
     }
 
     private ResponseStatusException conflict(String m) {

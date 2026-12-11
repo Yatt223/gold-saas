@@ -32,16 +32,18 @@ public class DevDataSeeder implements ApplicationRunner {
             "TRANSFER_CREATE", "TRANSFER_APPROVE", "USER_MANAGE",
             "MARKET_RATE_VIEW", "MARKET_RATE_CREATE", "MARKET_RATE_APPROVE",
             "COMMISSION_VIEW", "COMMISSION_MANAGE", "PRICING_SIMULATE",
-            "GOLD_PURCHASE_VIEW", "GOLD_PURCHASE_CREATE", "GOLD_PURCHASE_ACCEPT");
+            "GOLD_PURCHASE_VIEW", "GOLD_PURCHASE_CREATE", "GOLD_PURCHASE_ACCEPT",
+            "GOLD_PURCHASE_SETTLE", "GOLD_PURCHASE_PAYOUT", "GOLD_PURCHASE_CANCEL");
 
     // le responsable saisit les cours, mais seul le propriétaire les approuve et fixe les commissions
     private static final List<String> MANAGER = BUSINESS.stream()
             .filter(p -> !p.equals("USER_MANAGE") && !p.equals("COMMISSION_MANAGE")
                     && !p.equals("MARKET_RATE_APPROVE")).toList();
 
+    // l'agent encaisse et règle, mais n'annule pas un dossier
     private static final List<String> AGENT = MANAGER.stream()
             .filter(p -> !p.equals("CUSTOMER_KYC_REVIEW") && !p.equals("TRANSFER_APPROVE")
-                    && !p.equals("MARKET_RATE_CREATE")).toList();
+                    && !p.equals("MARKET_RATE_CREATE") && !p.equals("GOLD_PURCHASE_CANCEL")).toList();
 
     @Override
     @Transactional
