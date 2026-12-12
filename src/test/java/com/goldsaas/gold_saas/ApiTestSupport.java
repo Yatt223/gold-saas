@@ -85,4 +85,48 @@ abstract class ApiTestSupport {
                         unit == null ? "" : ",\"unit\":\"" + unit + "\"",
                         value, Instant.now().minusSeconds(60), Instant.now().plusSeconds(3600));
     }
+
+    protected String sendWithKey(String url, String token, String body, String key, int expected) throws Exception {
+        return mvc.perform(post(url).header("Authorization", "Bearer " + token)
+                        .header("Idempotency-Key", key).contentType(JSON).content(body))
+                .andExpect(status().is(expected)).andReturn().getResponse().getContentAsString();
+    }
+
+    protected void prepareFx(String owner, String manager, String base, String quote, String value) throws Exception {
+        String fx = find(ID, send("/api/v1/market-rates", manager, rate("FX_RATE", base, quote, null, value), 201));
+        send("/api/v1/market-rates/" + fx + "/review", owner, "{\"decision\":\"APPROVED\"}", 200);
+    }
+
+    protected void prepareTransferPolicy(String owner, String percent) throws Exception {
+        send("/api/v1/commission-policies", owner,
+                "{\"serviceType\":\"MONEY_TRANSFER\",\"ratePercent\":" + percent + ",\"mode\":\"DEDUCTED\"}", 201);
+    }
+
+    protected void setThreshold(String owner, String currency, String amount) throws Exception {
+        replace("/api/v1/approval-thresholds/" + currency, owner, "{\"dualApprovalFrom\":" + amount + "}", 200);
+    }
+
+    protected String verifiedCustomer(String agent, String manager, String branchId) throws Exception {
+        String customerId = createCustomer(agent, branchId);
+        send("/api/v1/customers/" + customerId + "/kyc", manager, "{\"status\":\"VERIFIED\"}", 200);
+        return customerId;
+    }
+
+    protected String createBeneficiary(String agent, String customerId) throws Exception {
+        return find(ID, send("/api/v1/customers/" + customerId + "/beneficiaries", agent,
+                "{\"fullName\":\"Omar Test\",\"countryCode\":\"AE\"}", 201));
+    }
+
+    protected record AcceptedPurchase(String id, String customerId) {}
+
+    /** Dossier d'achat (100 g, 18 carats : net 4 821 284 XOF) dont le devis est accepté. */
+    protected AcceptedPurchase createAcceptedPurchase(String agent, String manager, String branchId) throws Exception {
+        String customerId = verifiedCustomer(agent, manager, branchId);
+        String id = find(ID, send("/api/v1/gold-purchases", agent,
+                "{\"customerId\":\"%s\",\"quote\":{\"weightGrams\":100,\"carats\":18}}".formatted(customerId), 201));
+        send("/api/v1/gold-purchases/" + id + "/decision", agent,
+                "{\"decision\":\"ACCEPTED\",\"quoteNo\":1,\"mode\":\"IN_PERSON_SIGNATURE\",\"reference\":\"SIG-%s\"}"
+                        .formatted(uniq()), 200);
+        return new AcceptedPurchase(id, customerId);
+    }
 }

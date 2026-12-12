@@ -29,22 +29,23 @@ public class DevDataSeeder implements ApplicationRunner {
     private static final List<String> BUSINESS = List.of(
             "BRANCH_VIEW", "CUSTOMER_VIEW", "CUSTOMER_CREATE", "CUSTOMER_UPDATE", "CUSTOMER_KYC_REVIEW",
             "BENEFICIARY_VIEW", "BENEFICIARY_CREATE", "DOCUMENT_VIEW", "DOCUMENT_UPLOAD",
-            "TRANSFER_CREATE", "TRANSFER_APPROVE", "USER_MANAGE",
+            "TRANSFER_VIEW", "TRANSFER_CREATE", "TRANSFER_APPROVE", "TRANSFER_CANCEL", "TRANSFER_LIMIT_MANAGE",
+            "USER_MANAGE",
             "MARKET_RATE_VIEW", "MARKET_RATE_CREATE", "MARKET_RATE_APPROVE",
             "COMMISSION_VIEW", "COMMISSION_MANAGE", "PRICING_SIMULATE",
             "GOLD_PURCHASE_VIEW", "GOLD_PURCHASE_CREATE", "GOLD_PURCHASE_ACCEPT",
             "GOLD_PURCHASE_SETTLE", "GOLD_PURCHASE_PAYOUT", "GOLD_PURCHASE_CANCEL");
 
-    // le responsable saisit les cours, mais seul le propriétaire les approuve et fixe les commissions
+    // le responsable valide et annule des transferts, mais ne fixe ni les seuils ni les commissions
     private static final List<String> MANAGER = BUSINESS.stream()
             .filter(p -> !p.equals("USER_MANAGE") && !p.equals("COMMISSION_MANAGE")
-                    && !p.equals("MARKET_RATE_APPROVE")).toList();
+                    && !p.equals("MARKET_RATE_APPROVE") && !p.equals("TRANSFER_LIMIT_MANAGE")).toList();
 
-    // l'agent encaisse et règle, mais n'annule pas un dossier
+    // l'agent saisit : il ne valide ni n'annule
     private static final List<String> AGENT = MANAGER.stream()
             .filter(p -> !p.equals("CUSTOMER_KYC_REVIEW") && !p.equals("TRANSFER_APPROVE")
-                    && !p.equals("MARKET_RATE_CREATE") && !p.equals("GOLD_PURCHASE_CANCEL")).toList();
-
+                    && !p.equals("TRANSFER_CANCEL") && !p.equals("MARKET_RATE_CREATE")
+                    && !p.equals("GOLD_PURCHASE_CANCEL")).toList();
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
@@ -71,6 +72,7 @@ public class DevDataSeeder implements ApplicationRunner {
         Company beta = company("Beta Gold LLC");
         branch(beta, "DXB", "Dubai", "AE", "AED");
         user(beta, "beta-owner@test.com", "Owner Beta", owner);
+        branch(alpha, "DXB", "Dubai", "AE", "AED");
     }
 
     private static List<String> concat(List<String> a, List<String> b) {

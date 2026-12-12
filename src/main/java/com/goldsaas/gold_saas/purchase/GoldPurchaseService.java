@@ -147,7 +147,7 @@ public class GoldPurchaseService {
     // ---------- interne ----------
 
     /** Charge un dossier du tenant et d'un bureau accessible (404 sinon). */
-    GoldPurchase load(AuthUser me, UUID id, boolean forUpdate) {
+    public GoldPurchase load(AuthUser me, UUID id, boolean forUpdate) {
         UUID companyId = access.requireCompany(me);
         Set<UUID> allowed = access.accessibleBranchIds(me);
         Optional<GoldPurchase> found = forUpdate

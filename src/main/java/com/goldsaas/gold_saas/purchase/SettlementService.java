@@ -56,6 +56,10 @@ public class SettlementService {
             throw conflict("Un paiement a déjà été effectué : le règlement ne peut plus être modifié");
         }
 
+        if (existing.stream().anyMatch(l -> l.getStatus() == LineStatus.TRANSFER_CREATED)) {
+            throw conflict("Un transfert existe déjà : annulez-le avant de modifier le règlement");
+        }
+
         String currency = q.getPayoutCurrency();
         int scale = CurrencyRules.scale(currency);
         BigDecimal total = BigDecimal.ZERO;
@@ -146,6 +150,9 @@ public class SettlementService {
         List<SettlementLine> ls = lines.findByPurchaseIdAndCompanyIdOrderByCreatedAtAsc(p.getId(), p.getCompanyId());
         if (ls.stream().anyMatch(l -> l.getStatus() == LineStatus.PAID)) {
             throw conflict("Un paiement a déjà été effectué : annulation impossible sans contrepassation");
+        }
+        if (ls.stream().anyMatch(l -> l.getStatus() == LineStatus.TRANSFER_CREATED)) {
+            throw conflict("Un transfert est en cours : annulez-le avant d'annuler le dossier");
         }
         ls.forEach(l -> l.setStatus(LineStatus.CANCELLED));
         p.setStatus(PurchaseStatus.CANCELLED);
