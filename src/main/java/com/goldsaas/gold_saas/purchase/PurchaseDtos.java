@@ -39,8 +39,7 @@ public final class PurchaseDtos {
             UUID beneficiaryId,
             UUID destinationBranchId) {}
 
-    public record SettlementRequest(@NotEmpty @Size(max = 10) @Valid List<LineRequest> lines) {}
-
+    public record SettlementRequest(@NotEmpty @Size(max = 10) List<@Valid LineRequest> lines) {}
     public record CancelRequest(@NotBlank @Size(max = 500) String reason) {}
 
     public record QuoteDto(int quoteNo, QuoteStatus status, BigDecimal weightGrams, BigDecimal purity,
