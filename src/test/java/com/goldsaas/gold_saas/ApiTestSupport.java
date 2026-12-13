@@ -14,6 +14,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.mock.web.MockMultipartFile;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 
 /** Helpers communs. Les annotations @SpringBootTest, @AutoConfigureMockMvc et @ActiveProfiles("dev") restent sur chaque classe de test. */
 abstract class ApiTestSupport {
@@ -128,5 +130,13 @@ abstract class ApiTestSupport {
                 "{\"decision\":\"ACCEPTED\",\"quoteNo\":1,\"mode\":\"IN_PERSON_SIGNATURE\",\"reference\":\"SIG-%s\"}"
                         .formatted(uniq()), 200);
         return new AcceptedPurchase(id, customerId);
+    }
+
+    protected String uploadDocument(String token, String ownerType, String ownerId, byte[] data, int expected) throws Exception {
+        return mvc.perform(multipart("/api/v1/documents")
+                        .file(new MockMultipartFile("file", "preuve.pdf", "application/pdf", data))
+                        .param("ownerType", ownerType).param("ownerId", ownerId).param("documentType", "OTHER")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().is(expected)).andReturn().getResponse().getContentAsString();
     }
 }

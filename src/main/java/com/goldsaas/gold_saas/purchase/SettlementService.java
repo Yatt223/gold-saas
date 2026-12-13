@@ -55,8 +55,8 @@ public class SettlementService {
         if (existing.stream().anyMatch(l -> l.getStatus() == LineStatus.PAID)) {
             throw conflict("Un paiement a déjà été effectué : le règlement ne peut plus être modifié");
         }
-
-        if (existing.stream().anyMatch(l -> l.getStatus() == LineStatus.TRANSFER_CREATED)) {
+        if (existing.stream().anyMatch(l -> l.getStatus() == LineStatus.TRANSFER_CREATED
+                || l.getStatus() == LineStatus.TRANSFERRED)) {
             throw conflict("Un transfert existe déjà : annulez-le avant de modifier le règlement");
         }
 
@@ -129,9 +129,10 @@ public class SettlementService {
         l.setPaidAt(Instant.now());
         lines.saveAndFlush(l);
 
+        // le dossier est clos quand toutes les lignes actives sont réglées (espèces payées ou transfert remis)
         boolean allDone = lines.findByPurchaseIdAndCompanyIdOrderByCreatedAtAsc(p.getId(), p.getCompanyId())
                 .stream().filter(x -> x.getStatus() != LineStatus.CANCELLED)
-                .allMatch(x -> x.getStatus() == LineStatus.PAID);
+                .allMatch(x -> x.getStatus() == LineStatus.PAID || x.getStatus() == LineStatus.TRANSFERRED);
         if (allDone) p.setStatus(PurchaseStatus.COMPLETED);
         purchases.saveAndFlush(p);
 
@@ -148,7 +149,7 @@ public class SettlementService {
             throw conflict("Ce dossier est déjà clôturé");
         }
         List<SettlementLine> ls = lines.findByPurchaseIdAndCompanyIdOrderByCreatedAtAsc(p.getId(), p.getCompanyId());
-        if (ls.stream().anyMatch(l -> l.getStatus() == LineStatus.PAID)) {
+        if (ls.stream().anyMatch(l -> l.getStatus() == LineStatus.PAID || l.getStatus() == LineStatus.TRANSFERRED)) {
             throw conflict("Un paiement a déjà été effectué : annulation impossible sans contrepassation");
         }
         if (ls.stream().anyMatch(l -> l.getStatus() == LineStatus.TRANSFER_CREATED)) {

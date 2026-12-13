@@ -7,9 +7,16 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    /** Les règles métier lèvent des ResponseStatusException : leur message doit atteindre l'interface. */
+    @ExceptionHandler(ResponseStatusException.class)
+    ProblemDetail businessError(ResponseStatusException e) {
+        return ProblemDetail.forStatusAndDetail(e.getStatusCode(), e.getReason());
+    }
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
     ProblemDetail optimisticLock() {

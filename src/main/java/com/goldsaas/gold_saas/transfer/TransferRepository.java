@@ -23,4 +23,7 @@ public interface TransferRepository extends JpaRepository<Transfer, UUID> {
     Page<Transfer> findByCompanyIdAndOriginBranchIdIn(UUID companyId, Collection<UUID> branchIds, Pageable pageable);
 
     Optional<Transfer> findByCompanyIdAndCreatedByAndIdempotencyKey(UUID companyId, UUID createdBy, String key);
+
+    Page<Transfer> findByCompanyIdAndDestinationBranchIdInAndStatusIn(
+            UUID companyId, Collection<UUID> branchIds, Collection<TransferStatus> statuses, Pageable pageable);
 }

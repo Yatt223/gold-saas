@@ -5,6 +5,7 @@ import com.goldsaas.gold_saas.customer.BeneficiaryService;
 import com.goldsaas.gold_saas.customer.CustomerService;
 import com.goldsaas.gold_saas.security.AuthUser;
 import com.goldsaas.gold_saas.tenant.AccessService;
+import com.goldsaas.gold_saas.transfer.TransferService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -31,6 +32,7 @@ public class DocumentService {
     private final CustomerService customerService;
     private final BeneficiaryService beneficiaryService;
     private final AuditService audit;
+    private final TransferService transferService;
 
     public record DocumentContent(String filename, String contentType, byte[] data) {}
 
@@ -39,6 +41,8 @@ public class DocumentService {
                               DocumentType documentType, MultipartFile file) {
         UUID companyId = access.requireCompany(me);
         UUID branchId = resolveOwnerBranch(me, ownerType, ownerId);   // 404 si hors périmètre
+
+        if (ownerType == DocumentOwnerType.TRANSFER) transferService.requireDestinationAccess(me, ownerId);
 
         if (file == null || file.isEmpty() || file.getSize() > MAX_SIZE) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Fichier vide ou trop volumineux");
@@ -91,7 +95,9 @@ public class DocumentService {
         UUID companyId = access.requireCompany(me);
         var branches = access.accessibleBranchIds(me);
         Document d = documents.findByIdAndCompanyId(id, companyId)
-                .filter(x -> branches.contains(x.getBranchId()))
+                .filter(x -> branches.contains(x.getBranchId())
+                        || (x.getOwnerType() == DocumentOwnerType.TRANSFER
+                        && transferService.isVisible(me, x.getOwnerId())))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         try {
             byte[] data = storage.load(d.getStorageKey());
@@ -104,10 +110,12 @@ public class DocumentService {
 
     private UUID resolveOwnerBranch(AuthUser me, DocumentOwnerType type, UUID ownerId) {
         return switch (type) {
+            case TRANSFER -> transferService.visibleDestinationBranch(me, ownerId);
             case CUSTOMER -> customerService.getAccessible(me, ownerId).getBranchId();
             case BENEFICIARY -> {
                 var b = beneficiaryService.getAccessible(me, ownerId);
                 yield customerService.getAccessible(me, b.getCustomerId()).getBranchId();
+
             }
         };
     }

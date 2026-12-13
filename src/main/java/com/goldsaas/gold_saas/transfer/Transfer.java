@@ -54,6 +54,13 @@ public class Transfer {
     @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt = Instant.now();
     @Column(name = "updated_at", nullable = false) private Instant updatedAt = Instant.now();
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "blocked_from") private TransferStatus blockedFrom;
+    @Column(name = "beneficiary_verified_at") private Instant beneficiaryVerifiedAt;
+    @Column(name = "beneficiary_verified_by") private UUID beneficiaryVerifiedBy;
+    @Column(name = "failed_verifications", nullable = false) private int failedVerifications;
+    @Column(name = "completed_at") private Instant completedAt;
+
     @Version
     private Long version;
 

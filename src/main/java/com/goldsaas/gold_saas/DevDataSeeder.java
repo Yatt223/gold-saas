@@ -30,22 +30,22 @@ public class DevDataSeeder implements ApplicationRunner {
             "BRANCH_VIEW", "CUSTOMER_VIEW", "CUSTOMER_CREATE", "CUSTOMER_UPDATE", "CUSTOMER_KYC_REVIEW",
             "BENEFICIARY_VIEW", "BENEFICIARY_CREATE", "DOCUMENT_VIEW", "DOCUMENT_UPLOAD",
             "TRANSFER_VIEW", "TRANSFER_CREATE", "TRANSFER_APPROVE", "TRANSFER_CANCEL", "TRANSFER_LIMIT_MANAGE",
+            "TRANSFER_RECEIVE", "TRANSFER_PAYOUT", "TRANSFER_COMPLIANCE_HOLD",
             "USER_MANAGE",
             "MARKET_RATE_VIEW", "MARKET_RATE_CREATE", "MARKET_RATE_APPROVE",
             "COMMISSION_VIEW", "COMMISSION_MANAGE", "PRICING_SIMULATE",
             "GOLD_PURCHASE_VIEW", "GOLD_PURCHASE_CREATE", "GOLD_PURCHASE_ACCEPT",
             "GOLD_PURCHASE_SETTLE", "GOLD_PURCHASE_PAYOUT", "GOLD_PURCHASE_CANCEL");
 
-    // le responsable valide et annule des transferts, mais ne fixe ni les seuils ni les commissions
     private static final List<String> MANAGER = BUSINESS.stream()
             .filter(p -> !p.equals("USER_MANAGE") && !p.equals("COMMISSION_MANAGE")
                     && !p.equals("MARKET_RATE_APPROVE") && !p.equals("TRANSFER_LIMIT_MANAGE")).toList();
 
-    // l'agent saisit : il ne valide ni n'annule
+    // l'agent saisit, reçoit et remet ; il ne valide, n'annule ni ne bloque
     private static final List<String> AGENT = MANAGER.stream()
             .filter(p -> !p.equals("CUSTOMER_KYC_REVIEW") && !p.equals("TRANSFER_APPROVE")
-                    && !p.equals("TRANSFER_CANCEL") && !p.equals("MARKET_RATE_CREATE")
-                    && !p.equals("GOLD_PURCHASE_CANCEL")).toList();
+                    && !p.equals("TRANSFER_CANCEL") && !p.equals("TRANSFER_COMPLIANCE_HOLD")
+                    && !p.equals("MARKET_RATE_CREATE") && !p.equals("GOLD_PURCHASE_CANCEL")).toList();
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
@@ -72,7 +72,8 @@ public class DevDataSeeder implements ApplicationRunner {
         Company beta = company("Beta Gold LLC");
         branch(beta, "DXB", "Dubai", "AE", "AED");
         user(beta, "beta-owner@test.com", "Owner Beta", owner);
-        branch(alpha, "DXB", "Dubai", "AE", "AED");
+        Branch dubai = branch(alpha, "DXB", "Dubai", "AE", "AED");
+        user(alpha, "alpha-agent-dubai@test.com", "Agent Dubai", agent, dubai);
     }
 
     private static List<String> concat(List<String> a, List<String> b) {

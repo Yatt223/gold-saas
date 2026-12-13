@@ -313,4 +313,43 @@ public class TransferService {
     private static ResponseStatusException bad(String m) { return new ResponseStatusException(HttpStatus.BAD_REQUEST, m); }
     private static ResponseStatusException conflict(String m) { return new ResponseStatusException(HttpStatus.CONFLICT, m); }
     private static ResponseStatusException unprocessable(String m) { return new ResponseStatusException(HttpStatus.valueOf(422), m); }
+
+    // ---------- accès pour les autres modules (documents) ----------
+
+    @Transactional(readOnly = true)
+    public UUID visibleDestinationBranch(AuthUser me, UUID transferId) {
+        return visible(me, transferId).getDestinationBranchId();
+    }
+
+    /** Dépôt d'une preuve : réservé au bureau destinataire, quand le transfert est prêt à être remis. */
+    @Transactional(readOnly = true)
+    public void requireDestinationAccess(AuthUser me, UUID transferId) {
+        Transfer t = visible(me, transferId);
+        if (!access.accessibleBranchIds(me).contains(t.getDestinationBranchId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        if (t.getStatus() != TransferStatus.READY_TO_PAY && t.getStatus() != TransferStatus.PARTIALLY_PAID) {
+            throw conflict("La preuve de remise se dépose quand le transfert est prêt à être remis");
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isVisible(AuthUser me, UUID transferId) {
+        try {
+            visible(me, transferId);
+            return true;
+        } catch (ResponseStatusException e) {
+            return false;
+        }
+    }
+
+    private Transfer visible(AuthUser me, UUID id) {
+        UUID companyId = access.requireCompany(me);
+        Set<UUID> allowed = access.accessibleBranchIds(me);
+        return transfers.findByIdAndCompanyId(id, companyId)
+                .filter(t -> allowed.contains(t.getOriginBranchId())
+                        || (allowed.contains(t.getDestinationBranchId())
+                        && TransferRules.DESTINATION_VISIBLE.contains(t.getStatus())))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
 }
