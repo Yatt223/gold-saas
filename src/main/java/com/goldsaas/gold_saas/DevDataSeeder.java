@@ -35,17 +35,19 @@ public class DevDataSeeder implements ApplicationRunner {
             "MARKET_RATE_VIEW", "MARKET_RATE_CREATE", "MARKET_RATE_APPROVE",
             "COMMISSION_VIEW", "COMMISSION_MANAGE", "PRICING_SIMULATE",
             "GOLD_PURCHASE_VIEW", "GOLD_PURCHASE_CREATE", "GOLD_PURCHASE_ACCEPT",
-            "GOLD_PURCHASE_SETTLE", "GOLD_PURCHASE_PAYOUT", "GOLD_PURCHASE_CANCEL");
+            "GOLD_PURCHASE_SETTLE", "GOLD_PURCHASE_PAYOUT", "GOLD_PURCHASE_CANCEL",
+            "CASH_VIEW", "CASH_MANAGE", "CASH_COUNT", "STOCK_VIEW", "STOCK_MANAGE");
 
     private static final List<String> MANAGER = BUSINESS.stream()
             .filter(p -> !p.equals("USER_MANAGE") && !p.equals("COMMISSION_MANAGE")
                     && !p.equals("MARKET_RATE_APPROVE") && !p.equals("TRANSFER_LIMIT_MANAGE")).toList();
 
-    // l'agent saisit, reçoit et remet ; il ne valide, n'annule ni ne bloque
+    // l'agent saisit, reçoit et remet ; il ne valide, n'annule, ne bloque ni ne gère la caisse et le stock
     private static final List<String> AGENT = MANAGER.stream()
             .filter(p -> !p.equals("CUSTOMER_KYC_REVIEW") && !p.equals("TRANSFER_APPROVE")
                     && !p.equals("TRANSFER_CANCEL") && !p.equals("TRANSFER_COMPLIANCE_HOLD")
-                    && !p.equals("MARKET_RATE_CREATE") && !p.equals("GOLD_PURCHASE_CANCEL")).toList();
+                    && !p.equals("MARKET_RATE_CREATE") && !p.equals("GOLD_PURCHASE_CANCEL")
+                    && !p.startsWith("CASH_") && !p.startsWith("STOCK_")).toList();
     @Override
     @Transactional
     public void run(ApplicationArguments args) {

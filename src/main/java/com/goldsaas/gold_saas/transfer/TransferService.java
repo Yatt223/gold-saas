@@ -7,6 +7,8 @@ import com.goldsaas.gold_saas.customer.BeneficiaryService;
 import com.goldsaas.gold_saas.customer.Customer;
 import com.goldsaas.gold_saas.customer.CustomerService;
 import com.goldsaas.gold_saas.customer.KycStatus;
+import com.goldsaas.gold_saas.ledger.CashEntryType;
+import com.goldsaas.gold_saas.ledger.CashLedgerService;
 import com.goldsaas.gold_saas.pricing.CommissionPolicy;
 import com.goldsaas.gold_saas.pricing.CommissionPolicyRepository;
 import com.goldsaas.gold_saas.pricing.CurrencyRules;
@@ -39,10 +41,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
@@ -61,6 +60,12 @@ public class TransferService {
     private final AccessService access;
     private final NumberSequenceService numbers;
     private final AuditService audit;
+    private final CashLedgerService cash;
+    private final TransferPayoutRepository payouts;
+
+    private static final Set<TransferStatus> CANCELLABLE = EnumSet.of(TransferStatus.PENDING_APPROVAL,
+            TransferStatus.TRANSMITTED, TransferStatus.IN_CONTROL, TransferStatus.READY_TO_PAY,
+            TransferStatus.BLOCKED_COMPLIANCE);
 
     // ---------- création ----------
 
@@ -149,6 +154,7 @@ public class TransferService {
         if (decision == ApprovalDecision.REJECTED) {
             t.setStatus(TransferStatus.REJECTED);
             releaseLine(t);
+            refundCollection(t, me.userId(), "Transfert rejeté : " + a.getReason());
             event(t, me.userId(), "REJECTED", from, TransferStatus.REJECTED, a.getReason());
         } else {
             event(t, me.userId(), "APPROVED", from, from, null);
@@ -166,16 +172,26 @@ public class TransferService {
     @Transactional
     public TransferDto cancel(AuthUser me, UUID id, String reason) {
         Transfer t = load(me, id, true);
-        if (t.getStatus() != TransferStatus.PENDING_APPROVAL) {
-            throw conflict("Seul un transfert en attente de validation peut être annulé");
+        if (!CANCELLABLE.contains(t.getStatus())) throw conflict("Ce transfert ne peut plus être annulé");
+        if (!payouts.findByTransferIdAndCompanyIdOrderByPaidAtAsc(t.getId(), t.getCompanyId()).isEmpty()) {
+            throw conflict("Des remises ont déjà été effectuées : annulation impossible");
         }
         TransferStatus from = t.getStatus();
         t.setStatus(TransferStatus.CANCELLED);
         releaseLine(t);
+        refundCollection(t, me.userId(), "Transfert annulé : " + reason.trim());   // contrepassation de l'encaissement
         transfers.saveAndFlush(t);
         event(t, me.userId(), "CANCELLED", from, TransferStatus.CANCELLED, reason.trim());
-        audit.record(t.getCompanyId(), me.userId(), "TRANSFER_CANCELLED", "TRANSFER", t.getId(), Map.of());
+        audit.record(t.getCompanyId(), me.userId(), "TRANSFER_CANCELLED", "TRANSFER", t.getId(),
+                Map.of("fromStatus", from.name()));
         return toDto(t);
+    }
+
+    /** Un dépôt d'espèces rejeté ou annulé est restitué au client : écriture inverse liée à l'encaissement. */
+    private void refundCollection(Transfer t, UUID actor, String reason) {
+        if (t.getSourceType() != TransferSource.CASH_DEPOSIT) return;
+        cash.reverseIfPresent("TRANSFER", t.getId(), CashEntryType.TRANSFER_COLLECTION,
+                CashEntryType.TRANSFER_REFUND, reason, actor);
     }
 
     // ---------- lecture ----------
@@ -253,6 +269,10 @@ public class TransferService {
         t.setIdempotencyKey(key);
         t.setCreatedBy(me.userId());
         t = transfers.saveAndFlush(t);
+        if (source == TransferSource.CASH_DEPOSIT) {                // le client remet les espèces : entrée de caisse
+            cash.in(companyId, origin.getId(), originCurrency, c.totalCollected(), CashEntryType.TRANSFER_COLLECTION,
+                    "TRANSFER", t.getId(), "Espèces encaissées pour " + t.getReference(), me.userId());
+        }
 
         event(t, me.userId(), "CREATED", null, TransferStatus.PENDING_APPROVAL, null);
         audit.record(companyId, me.userId(), "TRANSFER_CREATED", "TRANSFER", t.getId(),

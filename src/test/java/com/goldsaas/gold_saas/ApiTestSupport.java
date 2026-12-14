@@ -139,4 +139,15 @@ abstract class ApiTestSupport {
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().is(expected)).andReturn().getResponse().getContentAsString();
     }
+
+    protected String createBeneficiaryWithId(String agent, String customerId) throws Exception {
+        return find(ID, send("/api/v1/customers/" + customerId + "/beneficiaries", agent,
+                "{\"fullName\":\"Omar Test\",\"countryCode\":\"AE\",\"idDocumentType\":\"PASSPORT\","
+                        + "\"idDocumentNumber\":\"AB-123456\"}", 201));
+    }
+
+    protected String cashTransferBody(String customerId, String beneficiaryId, String destinationId, int amount) {
+        return "{\"customerId\":\"%s\",\"beneficiaryId\":\"%s\",\"destinationBranchId\":\"%s\",\"amount\":%d}"
+                .formatted(customerId, beneficiaryId, destinationId, amount);
+    }
 }

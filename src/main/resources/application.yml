@@ -22,3 +22,5 @@ app:
     expiration-minutes: 60
   storage:
     root: ./storage
+  cash:
+    enforce-sufficient-balance: false   # true en production : refuse toute sortie supérieure au solde

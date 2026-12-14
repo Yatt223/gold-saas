@@ -5,6 +5,9 @@ import com.goldsaas.gold_saas.customer.BeneficiaryService;
 import com.goldsaas.gold_saas.customer.Customer;
 import com.goldsaas.gold_saas.customer.CustomerService;
 import com.goldsaas.gold_saas.customer.KycStatus;
+import com.goldsaas.gold_saas.ledger.CashEntryType;
+import com.goldsaas.gold_saas.ledger.CashLedgerService;
+import com.goldsaas.gold_saas.ledger.GoldStockService;
 import com.goldsaas.gold_saas.pricing.CurrencyRules;
 import com.goldsaas.gold_saas.purchase.PurchaseDtos.LineRequest;
 import com.goldsaas.gold_saas.purchase.PurchaseDtos.PurchaseDto;
@@ -37,6 +40,8 @@ public class SettlementService {
     private final BeneficiaryService beneficiaryService;
     private final BranchRepository branches;
     private final AuditService audit;
+    private final CashLedgerService cash;
+    private final GoldStockService stock;
 
     @Transactional
     public PurchaseDto plan(AuthUser me, UUID id, SettlementRequest r) {
@@ -128,6 +133,8 @@ public class SettlementService {
         l.setPaidBy(me.userId());
         l.setPaidAt(Instant.now());
         lines.saveAndFlush(l);
+        cash.out(p.getCompanyId(), p.getBranchId(), l.getCurrency(), l.getAmount(), CashEntryType.GOLD_PURCHASE_PAYOUT,
+                "SETTLEMENT_LINE", l.getId(), "Règlement espèces " + p.getReference(), me.userId());
 
         // le dossier est clos quand toutes les lignes actives sont réglées (espèces payées ou transfert remis)
         boolean allDone = lines.findByPurchaseIdAndCompanyIdOrderByCreatedAtAsc(p.getId(), p.getCompanyId())
@@ -159,6 +166,9 @@ public class SettlementService {
         p.setStatus(PurchaseStatus.CANCELLED);
         p.setCancelReason(reason.trim());
         purchases.saveAndFlush(p);
+        stock.cancelPurchase(p.getCompanyId(), p.getId(), me.userId());
+        cash.reverseIfPresent("GOLD_PURCHASE", p.getId(), CashEntryType.GOLD_PURCHASE_FEE,
+                CashEntryType.GOLD_FEE_REFUND, "Annulation du dossier " + p.getReference(), me.userId());
 
         audit.record(p.getCompanyId(), me.userId(), "GOLD_PURCHASE_CANCELLED", "GOLD_PURCHASE", p.getId(), Map.of());
         return purchaseService.toDto(p);

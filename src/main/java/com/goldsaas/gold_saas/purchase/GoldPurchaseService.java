@@ -6,6 +6,9 @@ import com.goldsaas.gold_saas.common.PageDto;
 import com.goldsaas.gold_saas.customer.Customer;
 import com.goldsaas.gold_saas.customer.CustomerService;
 import com.goldsaas.gold_saas.customer.KycStatus;
+import com.goldsaas.gold_saas.ledger.CashEntryType;
+import com.goldsaas.gold_saas.ledger.CashLedgerService;
+import com.goldsaas.gold_saas.ledger.GoldStockService;
 import com.goldsaas.gold_saas.pricing.PricingDtos.SimulationRequest;
 import com.goldsaas.gold_saas.pricing.PricingService;
 import com.goldsaas.gold_saas.purchase.PurchaseDtos.*;
@@ -45,6 +48,8 @@ public class GoldPurchaseService {
     private final AccessService access;
     private final NumberSequenceService numbers;
     private final AuditService audit;
+    private final GoldStockService stock;
+    private final CashLedgerService cash;
 
     @Transactional
     public PurchaseDto create(AuthUser me, String idempotencyKey, CreatePurchaseRequest r) {
@@ -113,6 +118,13 @@ public class GoldPurchaseService {
             }
             q.setStatus(QuoteStatus.ACCEPTED);
             p.setStatus(PurchaseStatus.ACCEPTED);
+            stock.receive(p.getCompanyId(), p.getBranchId(), p.getId(), q.getWeightGrams(), q.getFineGoldGrams(),
+                    me.userId());
+            if (q.getFeeToPay().signum() > 0) {                       // commission payée séparément : le client la verse
+                cash.in(p.getCompanyId(), p.getBranchId(), q.getPayoutCurrency(), q.getFeeToPay(),
+                        CashEntryType.GOLD_PURCHASE_FEE, "GOLD_PURCHASE", p.getId(),
+                        "Commission payée séparément " + p.getReference(), me.userId());
+            }
         } else {
             q.setStatus(QuoteStatus.REFUSED);
             p.setStatus(PurchaseStatus.REFUSED);

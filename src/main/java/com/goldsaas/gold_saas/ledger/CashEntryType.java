@@ -1,0 +1,6 @@
+// CashEntryType.java
+package com.goldsaas.gold_saas.ledger;
+public enum CashEntryType {
+    FUNDING, WITHDRAWAL, GOLD_PURCHASE_PAYOUT, GOLD_PURCHASE_FEE, GOLD_FEE_REFUND,
+    TRANSFER_COLLECTION, TRANSFER_PAYOUT, TRANSFER_REFUND, COUNT_ADJUSTMENT
+}

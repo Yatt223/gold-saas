@@ -73,7 +73,9 @@ class TransferFlowTest extends ApiTestSupport {
         assertTrue(approved.contains("\"status\":\"TRANSMITTED\""), approved);
         assertTrue(approved.contains("\"eventType\":\"CREATED\""), approved);
         send(decision, manager, APPROVE, 409);
-        send("/api/v1/transfers/" + id + "/cancel", manager, "{\"reason\":\"test\"}", 409);
+        // après transmission, un transfert non remis peut être annulé : les espèces encaissées sont restituées
+        assertTrue(send("/api/v1/transfers/" + id + "/cancel", manager, "{\"reason\":\"test\"}", 200)
+                .contains("\"status\":\"CANCELLED\""));
     }
 
     @Test

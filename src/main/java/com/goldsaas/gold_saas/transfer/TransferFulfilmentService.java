@@ -9,6 +9,8 @@ import com.goldsaas.gold_saas.customer.CustomerRepository;
 import com.goldsaas.gold_saas.document.Document;
 import com.goldsaas.gold_saas.document.DocumentOwnerType;
 import com.goldsaas.gold_saas.document.DocumentRepository;
+import com.goldsaas.gold_saas.ledger.CashEntryType;
+import com.goldsaas.gold_saas.ledger.CashLedgerService;
 import com.goldsaas.gold_saas.pricing.CurrencyRules;
 import com.goldsaas.gold_saas.purchase.GoldPurchaseRepository;
 import com.goldsaas.gold_saas.purchase.LineStatus;
@@ -52,6 +54,7 @@ public class TransferFulfilmentService {
     private final GoldPurchaseRepository purchases;
     private final AccessService access;
     private final AuditService audit;
+    private final CashLedgerService cash;
 
     // ---------- file de travail du bureau destinataire ----------
 
@@ -171,7 +174,9 @@ public class TransferFulfilmentService {
         p.setReference(r.reference());
         p.setIdempotencyKey(key);
         p.setPaidBy(me.userId());
-        payouts.saveAndFlush(p);                                                 // une preuve ne sert qu'une fois (index unique)
+        payouts.saveAndFlush(p);
+        cash.out(t.getCompanyId(), t.getDestinationBranchId(), ccy, amount, CashEntryType.TRANSFER_PAYOUT,
+                "TRANSFER_PAYOUT", p.getId(), "Remise bénéficiaire " + t.getReference(), me.userId());// une preuve ne sert qu'une fois (index unique)
 
         TransferStatus from = t.getStatus();
         event(t, me.userId(), "PAYOUT", from, from, plain(amount, ccy) + " " + ccy);
