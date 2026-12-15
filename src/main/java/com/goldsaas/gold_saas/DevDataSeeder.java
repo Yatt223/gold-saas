@@ -36,18 +36,20 @@ public class DevDataSeeder implements ApplicationRunner {
             "COMMISSION_VIEW", "COMMISSION_MANAGE", "PRICING_SIMULATE",
             "GOLD_PURCHASE_VIEW", "GOLD_PURCHASE_CREATE", "GOLD_PURCHASE_ACCEPT",
             "GOLD_PURCHASE_SETTLE", "GOLD_PURCHASE_PAYOUT", "GOLD_PURCHASE_CANCEL",
-            "CASH_VIEW", "CASH_MANAGE", "CASH_COUNT", "STOCK_VIEW", "STOCK_MANAGE");
+            "CASH_VIEW", "CASH_MANAGE", "CASH_COUNT", "STOCK_VIEW", "STOCK_MANAGE",
+            "REPORT_VIEW", "REPORT_COMPANY", "REPORT_EXPORT");
 
+    // le responsable voit les rapports de ses bureaux ; les rapports de l'entreprise sont réservés au propriétaire
     private static final List<String> MANAGER = BUSINESS.stream()
             .filter(p -> !p.equals("USER_MANAGE") && !p.equals("COMMISSION_MANAGE")
-                    && !p.equals("MARKET_RATE_APPROVE") && !p.equals("TRANSFER_LIMIT_MANAGE")).toList();
+                    && !p.equals("MARKET_RATE_APPROVE") && !p.equals("TRANSFER_LIMIT_MANAGE")
+                    && !p.equals("REPORT_COMPANY")).toList();
 
-    // l'agent saisit, reçoit et remet ; il ne valide, n'annule, ne bloque ni ne gère la caisse et le stock
     private static final List<String> AGENT = MANAGER.stream()
             .filter(p -> !p.equals("CUSTOMER_KYC_REVIEW") && !p.equals("TRANSFER_APPROVE")
                     && !p.equals("TRANSFER_CANCEL") && !p.equals("TRANSFER_COMPLIANCE_HOLD")
                     && !p.equals("MARKET_RATE_CREATE") && !p.equals("GOLD_PURCHASE_CANCEL")
-                    && !p.startsWith("CASH_") && !p.startsWith("STOCK_")).toList();
+                    && !p.startsWith("CASH_") && !p.startsWith("STOCK_") && !p.startsWith("REPORT_")).toList();
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
