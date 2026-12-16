@@ -41,4 +41,9 @@ public class UserAdminController {
                                       @Valid @RequestBody UserDtos.StatusRequest r) {
         return service.setStatus(me, id, r.status());
     }
+
+    @PostMapping("/{id}/reset-password")
+    public UserDtos.CreatedUser resetPassword(@AuthenticationPrincipal AuthUser me, @PathVariable UUID id) {
+        return service.resetPassword(me, id);
+    }
 }

@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -26,6 +27,7 @@ public class UserAdminService {
     private final AccessService access;
     private final PasswordEncoder encoder;
     private final AuditService audit;
+    private final RefreshTokenService sessions;
 
     @Transactional
     public UserDtos.CreatedUser create(AuthUser me, UserDtos.CreateUserRequest r) {
@@ -108,6 +110,7 @@ public class UserAdminService {
         User target = loadManageable(me, actor, companyId, id);
         target.setStatus(status);
         target = users.saveAndFlush(target);
+        if ("DISABLED".equals(status)) sessions.revokeAll(target.getId(), Instant.now());   // déconnexion immédiate
         audit.record(companyId, me.userId(), "USER_" + status, "USER", target.getId(), Map.of("status", status));
         return UserDtos.UserDto.from(target);
     }
@@ -158,4 +161,23 @@ public class UserAdminService {
 
     private ResponseStatusException bad(String m) { return new ResponseStatusException(HttpStatus.BAD_REQUEST, m); }
     private ResponseStatusException forbidden(String m) { return new ResponseStatusException(HttpStatus.FORBIDDEN, m); }
+
+    /** Mot de passe temporaire affiché une seule fois ; toutes les sessions de l'utilisateur sont fermées. */
+    @Transactional
+    public UserDtos.CreatedUser resetPassword(AuthUser me, UUID id) {
+        UUID companyId = access.requireCompany(me);
+        User actor = access.loadActiveUser(me, companyId);
+        User target = loadManageable(me, actor, companyId, id);      // mêmes règles de niveau et de bureaux
+
+        String temp = PasswordGenerator.generate();
+        target.setPasswordHash(encoder.encode(temp));
+        target.setMustChangePassword(true);
+        target.setFailedLoginAttempts(0);
+        target.setLockedUntil(null);
+        target = users.saveAndFlush(target);
+        sessions.revokeAll(target.getId(), Instant.now());
+
+        audit.record(companyId, me.userId(), "USER_PASSWORD_RESET", "USER", target.getId(), Map.of());
+        return new UserDtos.CreatedUser(target.getId(), target.getEmail(), temp);
+    }
 }

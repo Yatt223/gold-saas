@@ -19,8 +19,14 @@ spring:
 app:
   jwt:
     secret: dev-only-secret-change-me-minimum-32-bytes-long
-    expiration-minutes: 60
+    expiration-minutes: 10
   storage:
     root: ./storage
   cash:
-    enforce-sufficient-balance: false   # true en production : refuse toute sortie supérieure au solde
+    enforce-sufficient-balance: false
+  auth:
+    max-failed-attempts: 5
+    lock-minutes: 15
+    refresh-ttl-hours: 12
+    session-max-hours: 24
+    cookie-secure: false

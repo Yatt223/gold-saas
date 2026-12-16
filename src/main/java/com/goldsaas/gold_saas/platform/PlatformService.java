@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.time.ZoneId;
 import java.util.Currency;
 import java.util.List;
@@ -28,6 +29,7 @@ public class PlatformService {
     private final RoleRepository roles;
     private final PasswordEncoder encoder;
     private final AuditService audit;
+    private final RefreshTokenService sessions;
 
     @Transactional
     public CompanyDto createCompany(AuthUser me, CompanyRequest r) {
@@ -111,5 +113,25 @@ public class PlatformService {
 
     private ResponseStatusException bad(String msg) {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, msg);
+    }
+
+    @Transactional
+    public UserDtos.CreatedUser resetOwnerPassword(AuthUser me, UUID companyId, UUID userId) {
+        Company c = company(companyId);
+        User u = users.findById(userId)
+                .filter(x -> c.getId().equals(x.getCompanyId())
+                        && x.getRoles().stream().anyMatch(r -> "OWNER".equals(r.getCode())))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        String temp = PasswordGenerator.generate();
+        u.setPasswordHash(encoder.encode(temp));
+        u.setMustChangePassword(true);
+        u.setFailedLoginAttempts(0);
+        u.setLockedUntil(null);
+        u = users.saveAndFlush(u);
+        sessions.revokeAll(u.getId(), Instant.now());
+
+        audit.record(c.getId(), me.userId(), "OWNER_PASSWORD_RESET", "USER", u.getId(), Map.of());
+        return new UserDtos.CreatedUser(u.getId(), u.getEmail(), temp);
     }
 }

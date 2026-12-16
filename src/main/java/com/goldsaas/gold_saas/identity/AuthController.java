@@ -1,56 +1,74 @@
 package com.goldsaas.gold_saas.identity;
 
 import com.goldsaas.gold_saas.security.AuthUser;
-import com.goldsaas.gold_saas.security.JwtService;
-import com.goldsaas.gold_saas.tenant.CompanyRepository;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
+import java.time.Instant;
+
 @RestController
 @RequestMapping("/api/v1/auth")
-@RequiredArgsConstructor
 public class AuthController {
-    private final UserRepository users;
-    private final CompanyRepository companies;
-    private final PasswordEncoder encoder;
-    private final JwtService jwt;
+    private static final String COOKIE = "refresh_token";
+
+    private final AuthService auth;
+    private final boolean cookieSecure;
+
+    public AuthController(AuthService auth, @Value("${app.auth.cookie-secure:true}") boolean cookieSecure) {
+        this.auth = auth;
+        this.cookieSecure = cookieSecure;
+    }
 
     @PostMapping("/login")
-    public LoginResponse login(@Valid @RequestBody LoginRequest req) {
-        User user = users.findByEmail(req.email().trim().toLowerCase())
-                .filter(u -> "ACTIVE".equals(u.getStatus()))
-                .filter(this::companyActive)
-                .filter(u -> encoder.matches(req.password(), u.getPasswordHash()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Identifiants invalides"));
-        return new LoginResponse(jwt.generate(user), user.isMustChangePassword());
+    public LoginResponse login(@Valid @RequestBody LoginRequest req, HttpServletRequest http, HttpServletResponse res) {
+        return respond(auth.login(req.email(), req.password(), ClientInfo.of(http)), res);
+    }
+
+    @PostMapping("/refresh")
+    public LoginResponse refresh(@CookieValue(name = COOKIE, required = false) String raw,
+                                 HttpServletRequest http, HttpServletResponse res) {
+        try {
+            return respond(auth.refresh(raw, ClientInfo.of(http)), res);
+        } catch (ResponseStatusException e) {
+            writeCookie(res, "", Duration.ZERO);        // le navigateur oublie le jeton devenu inutile
+            throw e;
+        }
+    }
+
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logout(@CookieValue(name = COOKIE, required = false) String raw, HttpServletResponse res) {
+        auth.logout(raw);
+        writeCookie(res, "", Duration.ZERO);
     }
 
     @PostMapping("/change-password")
-    @Transactional
     public LoginResponse changePassword(@AuthenticationPrincipal AuthUser me,
-                                        @Valid @RequestBody ChangePasswordRequest req) {
-        User user = users.findById(me.userId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-        if (!encoder.matches(req.currentPassword(), user.getPasswordHash())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Mot de passe actuel incorrect");
-        }
-        if (req.currentPassword().equals(req.newPassword())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Le nouveau mot de passe doit être différent");
-        }
-        user.setPasswordHash(encoder.encode(req.newPassword()));
-        user.setMustChangePassword(false);
-        users.save(user);
-        return new LoginResponse(jwt.generate(user), false);
+                                        @Valid @RequestBody ChangePasswordRequest req,
+                                        HttpServletRequest http, HttpServletResponse res) {
+        return respond(auth.changePassword(me.userId(), req.currentPassword(), req.newPassword(),
+                ClientInfo.of(http)), res);
     }
 
-    private boolean companyActive(User u) {
-        return u.getCompanyId() == null
-                || companies.findById(u.getCompanyId()).map(c -> "ACTIVE".equals(c.getStatus())).orElse(false);
+    private LoginResponse respond(AuthService.Session s, HttpServletResponse res) {
+        writeCookie(res, s.refreshToken(), Duration.between(Instant.now(), s.refreshExpiresAt()));
+        return new LoginResponse(s.accessToken(), s.mustChangePassword(), s.expiresInSeconds());
+    }
+
+    /** HttpOnly : illisible par JavaScript. Strict : jamais envoyé par un site tiers. Limité aux routes d'authentification. */
+    private void writeCookie(HttpServletResponse res, String value, Duration maxAge) {
+        ResponseCookie cookie = ResponseCookie.from(COOKIE, value)
+                .httpOnly(true).secure(cookieSecure).sameSite("Strict")
+                .path("/api/v1/auth").maxAge(maxAge).build();
+        res.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }
 }

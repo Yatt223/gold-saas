@@ -60,4 +60,11 @@ public class PlatformController {
                                             @Valid @RequestBody OwnerRequest r) {
         return service.createOwner(me, id, r);
     }
+
+    @PostMapping("/companies/{id}/owners/{userId}/reset-password")
+    @PreAuthorize("hasAuthority('PLATFORM_OWNER_CREATE')")
+    public UserDtos.CreatedUser resetOwnerPassword(@AuthenticationPrincipal AuthUser me, @PathVariable UUID id,
+                                                   @PathVariable UUID userId) {
+        return service.resetOwnerPassword(me, id, userId);
+    }
 }
